@@ -24,7 +24,11 @@ import { supabase } from "@/lib/supabase";
  *  4. Mobile fullscreen falls back to opening YouTube in a new tab.
  * ────────────────────────────────────────────────────────────────────── */
 
-const FALLBACK_YOUTUBE_ID = "VnRC8PyzBT8";
+/* The house reel, served from /public. Encoded for the web: 1080p30,
+ * ~3 Mbps, "faststart" so it starts playing before it has fully downloaded.
+ * Used when the CMS has no video set or the configured one fails to load. */
+const HOUSE_REEL = "/media/hero-reel-1080.mp4";
+const HOUSE_REEL_POSTER = "/media/hero-reel-poster.jpg";
 
 const extractYouTubeId = (url: string): string | null => {
   if (!url) return null;
@@ -216,7 +220,7 @@ const Video: React.FC = () => {
     const io = new IntersectionObserver((es) => { if (es[0]?.isIntersecting && v.paused) go(); }, { threshold: 0.2 });
     io.observe(v);
     return () => io.disconnect();
-  }, [hasEnteredView, videoUrl]);
+  }, [hasEnteredView, videoUrl, settingLoaded, fileFailed]);
 
   useEffect(() => {
     const h = () => setIsFullscreen(getFullscreenElement() === frameRef.current);
@@ -232,12 +236,16 @@ const Video: React.FC = () => {
   const vimeoId = configuredYouTubeId ? null : extractVimeoId(videoUrl);
   const configuredFile =
     configuredYouTubeId || vimeoId ? null : toDirectVideoUrl(videoUrl);
-  const directFile = settingLoaded && !fileFailed ? configuredFile : null;
+  const youTubeId = settingLoaded ? configuredYouTubeId : null;
   // Fall back to the house reel when nothing usable is configured or the
   // configured file can't be played.
-  const youTubeId = !settingLoaded
+  const directFile = !settingLoaded
     ? null
-    : configuredYouTubeId ?? (directFile || vimeoId ? null : FALLBACK_YOUTUBE_ID);
+    : configuredFile && !fileFailed
+      ? configuredFile
+      : configuredYouTubeId || vimeoId
+        ? null
+        : HOUSE_REEL;
 
   const ytCommand = (func: string) =>
     iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
@@ -301,14 +309,16 @@ const Video: React.FC = () => {
           <video
             ref={htmlVideoRef}
             className={`absolute inset-0 w-full h-full ${isFullscreen ? "object-contain" : "object-cover"}`}
+            key={directFile}
             src={hasEnteredView ? directFile : undefined}
+            poster={directFile === HOUSE_REEL ? HOUSE_REEL_POSTER : undefined}
             autoPlay
             muted={muted}
             loop
             playsInline
             preload="none"
             controls={false}
-            onError={() => setFileFailed(true)}
+            onError={() => { if (directFile !== HOUSE_REEL) setFileFailed(true); }}
             {...({ disableRemotePlayback: true, "x-webkit-airplay": "deny" } as any)}
           />
         ) : embedSrc && hasEnteredView ? (
