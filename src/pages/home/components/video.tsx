@@ -24,7 +24,11 @@ import { supabase } from "@/lib/supabase";
  *  4. Mobile fullscreen falls back to opening YouTube in a new tab.
  * ────────────────────────────────────────────────────────────────────── */
 
-const FALLBACK_YOUTUBE_ID = "VnRC8PyzBT8";
+/* The house reel, served from /public. Encoded for the web: 1080p30,
+ * ~3 Mbps, "faststart" so it starts playing before it has fully downloaded.
+ * Used when the CMS has no video set or the configured one fails to load. */
+const HOUSE_REEL = "/media/hero-reel-1080.mp4";
+const HOUSE_REEL_POSTER = "/media/hero-reel-poster.jpg";
 
 const extractYouTubeId = (url: string): string | null => {
   if (!url) return null;
@@ -45,8 +49,36 @@ const extractYouTubeId = (url: string): string | null => {
   return null;
 };
 
-const isDirectVideoFile = (url: string): boolean =>
-  /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(url.trim());
+const extractVimeoId = (url: string): string | null => {
+  try {
+    const u = new URL(url);
+    if (!u.hostname.replace(/^www\./, "").endsWith("vimeo.com")) return null;
+    const m = u.pathname.match(/(\d{6,})/);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+/* Anything else that is an http(s) link is treated as a video file. Storage
+ * and CDN links (Supabase, Cloudinary, signed URLs) often have no ".mp4" at
+ * the end, and the old extension-only check rendered nothing for them. */
+const toDirectVideoUrl = (url: string): string | null => {
+  const t = url.trim();
+  if (!/^https?:\/\//i.test(t)) return null;
+  try {
+    const u = new URL(t);
+    // Dropbox share links serve an HTML page unless raw=1
+    if (u.hostname.replace(/^www\./, "").endsWith("dropbox.com")) {
+      u.searchParams.delete("dl");
+      u.searchParams.set("raw", "1");
+      return u.toString();
+    }
+  } catch {
+    return null;
+  }
+  return t;
+};
 
 /* Year shown on the reel's overlay labels. Derived from the clock rather than
  * hardcoded so it can't go stale the way the old "2024" literals did.
@@ -116,6 +148,11 @@ const Video: React.FC = () => {
   const frameRef = useRef<HTMLDivElement>(null);
 
   const [videoUrl, setVideoUrl] = useState<string>("");
+  // Don't mount anything until the CMS setting has answered, so the fallback
+  // YouTube embed doesn't start and then get swapped out for the real reel.
+  const [settingLoaded, setSettingLoaded] = useState(false);
+  // The configured file failed to load: play the fallback reel instead.
+  const [fileFailed, setFileFailed] = useState(false);
   const [muted, setMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasEnteredView, setHasEnteredView] = useState(false);
@@ -127,9 +164,16 @@ const Video: React.FC = () => {
       .select("value")
       .eq("key", "home_video_url")
       .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setVideoUrl(data?.value?.trim() ?? "");
-      });
+      .then(
+        ({ data }) => {
+          if (cancelled) return;
+          setVideoUrl(typeof data?.value === "string" ? data.value.trim() : "");
+          setSettingLoaded(true);
+        },
+        () => {
+          if (!cancelled) setSettingLoaded(true);
+        }
+      );
     return () => {
       cancelled = true;
     };
@@ -176,7 +220,7 @@ const Video: React.FC = () => {
     const io = new IntersectionObserver((es) => { if (es[0]?.isIntersecting && v.paused) go(); }, { threshold: 0.2 });
     io.observe(v);
     return () => io.disconnect();
-  }, [hasEnteredView, videoUrl]);
+  }, [hasEnteredView, videoUrl, settingLoaded, fileFailed]);
 
   useEffect(() => {
     const h = () => setIsFullscreen(getFullscreenElement() === frameRef.current);
@@ -188,8 +232,20 @@ const Video: React.FC = () => {
     };
   }, []);
 
-  const youTubeId = extractYouTubeId(videoUrl) ?? (videoUrl ? null : FALLBACK_YOUTUBE_ID);
-  const directFile = isDirectVideoFile(videoUrl) ? videoUrl : null;
+  const configuredYouTubeId = extractYouTubeId(videoUrl);
+  const vimeoId = configuredYouTubeId ? null : extractVimeoId(videoUrl);
+  const configuredFile =
+    configuredYouTubeId || vimeoId ? null : toDirectVideoUrl(videoUrl);
+  const youTubeId = settingLoaded ? configuredYouTubeId : null;
+  // Fall back to the house reel when nothing usable is configured or the
+  // configured file can't be played.
+  const directFile = !settingLoaded
+    ? null
+    : configuredFile && !fileFailed
+      ? configuredFile
+      : configuredYouTubeId || vimeoId
+        ? null
+        : HOUSE_REEL;
 
   const ytCommand = (func: string) =>
     iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
@@ -202,6 +258,10 @@ const Video: React.FC = () => {
       if (!next) htmlVideoRef.current.play().catch(() => {});
     }
     ytCommand(next ? "mute" : "unMute");
+    iframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ method: "setVolume", value: next ? 0 : 1 }),
+      "*"
+    );
   }, [muted]);
 
   const toggleFullscreen = useCallback(async () => {
@@ -227,6 +287,10 @@ const Video: React.FC = () => {
     `https://www.youtube-nocookie.com/embed/${youTubeId}` +
       `?autoplay=1&mute=1&loop=1&playlist=${youTubeId}` +
       `&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1&iv_load_policy=3&disablekb=1&fs=0`;
+  const embedSrc =
+    ytSrc ||
+    (vimeoId &&
+      `https://player.vimeo.com/video/${vimeoId}?background=1&autoplay=1&muted=1&loop=1&autopause=0&playsinline=1`);
 
   return (
     <motion.div
@@ -245,20 +309,24 @@ const Video: React.FC = () => {
           <video
             ref={htmlVideoRef}
             className={`absolute inset-0 w-full h-full ${isFullscreen ? "object-contain" : "object-cover"}`}
+            key={directFile}
             src={hasEnteredView ? directFile : undefined}
+            poster={directFile === HOUSE_REEL ? HOUSE_REEL_POSTER : undefined}
             autoPlay
             muted={muted}
             loop
             playsInline
             preload="none"
             controls={false}
+            onError={() => { if (directFile !== HOUSE_REEL) setFileFailed(true); }}
             {...({ disableRemotePlayback: true, "x-webkit-airplay": "deny" } as any)}
           />
-        ) : ytSrc && hasEnteredView ? (
+        ) : embedSrc && hasEnteredView ? (
           <iframe
+            key={embedSrc}
             ref={iframeRef}
             className="absolute pointer-events-none"
-            src={ytSrc}
+            src={embedSrc}
             title="22 Signals showcase reel"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             style={
