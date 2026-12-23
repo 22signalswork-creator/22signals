@@ -276,6 +276,7 @@ const Footer = () => {
         <div className="container mx-auto px-6 md:px-12 lg:px-20 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-start sm:justify-between gap-4 text-xs text-gray-500 text-left">
           <span>© {year} 22 Signals. All rights reserved.</span>
           <div className="flex gap-8">
+            <a href="https://portal.22signals.com" className="hover:text-white transition-colors">Client login</a>
             <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy</Link>
             <Link to="/terms-of-service" className="hover:text-white transition-colors">Terms</Link>
           </div>

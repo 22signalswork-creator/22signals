@@ -18,6 +18,10 @@ interface HeaderProps {
 import { UMBRELLAS, NEW_SERVICES } from "@/content/umbrellas";
 
 
+
+// Where clients sign in. A site of its own, so this is a plain link and not a route.
+const PORTAL_URL = "https://portal.22signals.com";
+
 const SERVICES_SUBMENU: { label: string; slug: string }[] = [
   { label: "Strategy and Go-to-Market", slug: "go-to-market" },
   { label: "AI and Automation", slug: "ai-automation" },
@@ -375,6 +379,10 @@ const Header = ({ theme = "dark" }: HeaderProps) => {
 
         {/* DESKTOP RIGHT */}
         <div className="desktop-button">
+          <a href={PORTAL_URL} title="Client login" className={`client-login ${getTextColorClass()}`}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3.2" /><path d="M3.8 17c.6-3.4 3-5.2 6.2-5.2s5.6 1.8 6.2 5.2" /></svg>
+            <span>Client login</span>
+          </a>
           <SignalButton src={Headericon} />
           <MyButton
             text="GET STARTED"
@@ -587,6 +595,7 @@ const Header = ({ theme = "dark" }: HeaderProps) => {
                   <span>Get Started</span>
                   <span className="mobile-menu-cta-arrow">↗</span>
                 </button>
+                <a href={PORTAL_URL} className="mobile-client-login">Client login</a>
                 <p className="mobile-menu-tagline">22 Signals · Engineering the Future</p>
               </motion.div>
             </motion.aside>
