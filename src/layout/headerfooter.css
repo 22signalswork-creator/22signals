@@ -828,6 +828,7 @@
 
 /* Client login: quiet beside Get Started */
 .client-login {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
