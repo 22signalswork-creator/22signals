@@ -1060,7 +1060,7 @@ export const PAGES = [
           "AI and Automation: custom AI tools and agents, workflow automation and WhatsApp automation.|/services/ai-automation",
           "Data and Cloud: business intelligence, Power BI, data engineering, cloud, migrations and DevOps.|/services/business-intelligence",
           "Web and App Development: websites, portals, e-commerce and iOS and Android apps.|/services/web-app-development",
-          "Growth Marketing: SEO and GEO, paid media, social media management, influencer campaigns and content.|/services/seo-geo",
+          "Growth Marketing & Sales: SEO and GEO, paid media, social media management, influencer campaigns and content.|/services/seo-geo",
           "Creative Studio: video and motion graphics, AI video, 2D and 3D animation, 3D rendering and brand identity.|/services/video-motion",
           "Managed Services and Events: managed specialist teams, live events and broadcast, game development and product sourcing.|/services/more",
         ],

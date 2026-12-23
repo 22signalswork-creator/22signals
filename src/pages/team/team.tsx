@@ -41,9 +41,9 @@ const SAMPLES: Member[] = [
   { name: "Team member", role: "App Developer", team: "AI and Engineering" },
   { name: "Team member", role: "Data Engineer", team: "Data and Cloud" },
   { name: "Team member", role: "Cloud and DevOps Engineer", team: "Data and Cloud" },
-  { name: "Team member", role: "SEO and GEO Lead", team: "Growth Marketing" },
-  { name: "Team member", role: "Paid Media Specialist", team: "Growth Marketing" },
-  { name: "Team member", role: "Social Media Manager", team: "Growth Marketing" },
+  { name: "Team member", role: "SEO and GEO Lead", team: "Growth Marketing & Sales" },
+  { name: "Team member", role: "Paid Media Specialist", team: "Growth Marketing & Sales" },
+  { name: "Team member", role: "Social Media Manager", team: "Growth Marketing & Sales" },
   { name: "Team member", role: "Motion Designer", team: "Creative Studio" },
   { name: "Team member", role: "3D Artist", team: "Creative Studio" },
 ].map((m) => ({ ...m, sample: true }));

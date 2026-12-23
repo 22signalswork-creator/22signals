@@ -45,8 +45,8 @@ export const UMBRELLAS = [
   },
   {
     slug: "growth",
-    name: "Growth Marketing",
-    short: "Growth Marketing",
+    name: "Growth Marketing & Sales",
+    short: "Growth Marketing & Sales",
     items: [
       { label: "SEO and GEO", path: "/services/seo-geo" },
       { label: "Paid Media", path: "/services/paid-media" },
